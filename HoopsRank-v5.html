@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HoopsRank v6 — Fantasy Basketball Player Rankings</title>
+  <title>HoopsRank v7 — Fantasy Basketball Player Rankings</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -41,12 +41,12 @@
     .table-wrapper {
       overflow-x: auto;
       overflow-y: auto;
-      max-height: calc(100vh - 230px);
+      max-height: calc(100vh - 245px);
       position: relative;
     }
     @media (max-width: 768px) {
       .table-wrapper {
-        max-height: calc(100vh - 280px);
+        max-height: calc(100vh - 300px);
       }
     }
 
@@ -141,10 +141,10 @@
         <div>
           <h1 class="text-sm sm:text-base font-extrabold tracking-tight leading-none">
             Hoops<span class="text-blue-600 dark:text-blue-400">Rank</span>
-            <span class="ml-1.5 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 align-middle">v6 &bull; 2026–27</span>
+            <span class="ml-1.5 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 align-middle">v7 &bull; Dynamic Top-N</span>
           </h1>
           <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-            Volume-Weighted Z-Score Rankings &bull;
+            Two-Pass Volume-Weighted Z-Score Rankings &bull;
             <a href="https://github.com/saladtoss93/hoops-rank/blob/main/nba_stats.csv" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">saladtoss93/hoops-rank</a>
           </p>
         </div>
@@ -173,7 +173,7 @@
           <span class="hidden md:inline">Template</span>
         </button>
 
-        <button id="resetBtn" class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition" title="Reset filters, punts, weights & sample data">
+        <button id="resetBtn" class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition" title="Reset filters, punts, weights & Top-N">
           <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
           <span class="hidden sm:inline">Reset</span>
         </button>
@@ -205,6 +205,19 @@
           <input id="minGamesInput" type="number" min="0" max="82" value="0" class="w-10 text-xs bg-transparent text-center font-semibold focus:outline-none" />
         </label>
 
+        <!-- Dynamic Top-N Pool Control -->
+        <div class="inline-flex items-center gap-1.5 text-xs bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-lg px-2 py-1" title="Dynamically trims the dataset & Z-score baseline to the top N ranked players">
+          <span class="font-bold text-blue-700 dark:text-blue-300">Top</span>
+          <input id="topNInput" type="number" min="0" max="600" step="10" value="160" placeholder="All" class="w-12 text-xs bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-700 rounded px-1 py-0.5 text-center font-bold text-blue-800 dark:text-blue-200 focus:outline-none focus:ring-1 focus:ring-blue-500" />
+          <div id="topNPresetBtns" class="hidden sm:inline-flex items-center gap-1 ml-0.5">
+            <button data-topn="120" class="topn-btn px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition">120</button>
+            <button data-topn="160" class="topn-btn px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-600 text-white transition">160</button>
+            <button data-topn="180" class="topn-btn px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition">180</button>
+            <button data-topn="200" class="topn-btn px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition">200</button>
+            <button data-topn="0" class="topn-btn px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition">All</button>
+          </div>
+        </div>
+
         <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
           <span class="font-medium hidden sm:inline">League:</span>
           <select id="leagueSizeSelect" class="text-xs py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 font-medium focus:outline-none">
@@ -219,7 +232,8 @@
         <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
           <span class="font-medium hidden sm:inline">Pool:</span>
           <select id="baselineSelect" class="text-xs py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 font-medium focus:outline-none">
-            <option value="all" selected>All Players</option>
+            <option value="topN" selected>Top-N Baseline</option>
+            <option value="all">Full Dataset</option>
             <option value="filtered">Filtered Pool</option>
           </select>
         </label>
@@ -278,7 +292,8 @@
     <!-- Summary Bar -->
     <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-slate-500 dark:text-slate-400">
       <div class="flex items-center gap-3 flex-wrap">
-        <span>Showing <strong id="shownCount" class="text-slate-800 dark:text-slate-200">0</strong> players</span>
+        <span>Showing <strong id="shownCount" class="text-slate-800 dark:text-slate-200">0</strong> of <strong id="totalEligibleCount" class="text-slate-800 dark:text-slate-200">0</strong> players</span>
+        <span>Baseline Pool: <strong id="baselinePoolCount" class="text-blue-600 dark:text-blue-400">0</strong></span>
         <span>Active Cats: <strong id="activeCatCount" class="text-slate-800 dark:text-slate-200">9</strong></span>
         <span>Baseline Avg FG%: <strong id="avgFgLabel" class="text-slate-800 dark:text-slate-200">.000</strong></span>
         <span>Baseline Avg FT%: <strong id="avgFtLabel" class="text-slate-800 dark:text-slate-200">.000</strong></span>
@@ -302,7 +317,7 @@
     </section>
 
     <footer class="text-center text-[11px] text-slate-400 dark:text-slate-500 py-1">
-      HoopsRank v6 &bull; Auto-syncs from <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800">saladtoss93/hoops-rank</code> &bull; Import CSV, XLSX, or XLS anytime.
+      HoopsRank v7 &bull; Dynamic Two-Pass Top-N Z-Scores &bull; Auto-syncs from <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800">saladtoss93/hoops-rank</code>
     </footer>
   </main>
 
@@ -310,7 +325,7 @@
   <div id="driveModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl max-w-md w-full p-5 space-y-4">
       <div class="flex items-center justify-between">
-        <h2 class="text-sm font-bold text-slate-900 dark:text-white">Cloud Auto-Sync (v6)</h2>
+        <h2 class="text-sm font-bold text-slate-900 dark:text-white">Cloud Auto-Sync (v7)</h2>
         <button id="closeDriveModalBtn" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg leading-none">&times;</button>
       </div>
       <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -336,7 +351,6 @@
     const GITHUB_BRANCH = "main";
     const GITHUB_CSV_PATH = "nba_stats.csv";
     const DEFAULT_GITHUB_RAW_URL = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${GITHUB_CSV_PATH}`;
-    const DEFAULT_GITHUB_BLOB_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/blob/${GITHUB_BRANCH}/${GITHUB_CSV_PATH}`;
 
     const DEFAULT_PLAYERS = [
       { name: "Nikola Jokic", team: "DEN", pos: "C", inj: "", g: 68, mpg: 35.8, pts: 28.4, tpm: 1.9, reb: 12.6, ast: 9.8, stl: 1.5, blk: 0.9, fgPct: 0.582, fga: 18.8, ftPct: 0.824, fta: 6.3, to: 3.1, usg: 30.2 },
@@ -368,7 +382,8 @@
       mode: "perGame",
       colView: "both",
       leagueSize: 8,
-      baseline: "all",
+      baseline: "topN",
+      topN: 160,
       search: "",
       selectedPositions: new Set(),
       minGames: 0,
@@ -418,19 +433,7 @@
       return tokens.some(t => state.selectedPositions.has(t));
     }
 
-    function computeRankings() {
-      const scaledAll = state.players.map(p => getScaledPlayer(p, state.mode));
-      const filteredForPool = scaledAll.filter(p => {
-        if (state.minGames > 0 && p.g < state.minGames) return false;
-        if (!matchesPosFilter(p.pos)) return false;
-        if (state.search.trim()) {
-          const q = state.search.trim().toLowerCase();
-          if (!p.name.toLowerCase().includes(q) && !p.team.toLowerCase().includes(q)) return false;
-        }
-        return true;
-      });
-
-      const pool = (state.baseline === "filtered" && filteredForPool.length >= 2) ? filteredForPool : scaledAll;
+    function computeStatsMeta(pool) {
       const statsMeta = {};
       CATEGORIES.forEach(cat => {
         if (cat.type === "count") {
@@ -447,12 +450,11 @@
           statsMeta[cat.key] = { avgPct, meanImp: mImp, sdImp: stdDev(impacts, mImp) };
         }
       });
+      return statsMeta;
+    }
 
-      const activeCats = CATEGORIES.filter(c => !state.punted.has(c.key));
-      const activeWeightSum = activeCats.reduce((sum, c) => sum + (state.weights[c.key] ?? 1), 0);
-      const overallEligible = scaledAll.filter(p => state.minGames <= 0 || p.g >= state.minGames);
-
-      const computedAll = overallEligible.map(p => {
+    function scorePlayers(players, statsMeta, activeCats, activeWeightSum) {
+      return players.map(p => {
         const z = {};
         CATEGORIES.forEach(cat => {
           if (cat.type === "count") {
@@ -489,14 +491,51 @@
 
         return { ...p, z, value, minus1Value, displayValue: state.minus1 ? minus1Value : value };
       });
+    }
 
-      const rankedOverall = [...computedAll].sort((a, b) => b.displayValue - a.displayValue);
-      rankedOverall.forEach((p, idx) => {
+    function computeRankings() {
+      const scaledAll = state.players.map(p => getScaledPlayer(p, state.mode));
+      const overallEligible = scaledAll.filter(p => state.minGames <= 0 || p.g >= state.minGames);
+      const activeCats = CATEGORIES.filter(c => !state.punted.has(c.key));
+      const activeWeightSum = activeCats.reduce((sum, c) => sum + (state.weights[c.key] ?? 1), 0);
+
+      // Pass 1: initial ranking to identify Top-N players dynamically
+      const initialMeta = computeStatsMeta(overallEligible.length >= 2 ? overallEligible : scaledAll);
+      const pass1Scored = scorePlayers(overallEligible, initialMeta, activeCats, activeWeightSum)
+        .sort((a, b) => b.displayValue - a.displayValue);
+
+      const hasTopN = state.topN > 0 && state.topN < pass1Scored.length;
+      const topNPool = hasTopN ? pass1Scored.slice(0, state.topN) : pass1Scored;
+
+      // Determine final baseline pool
+      let pool;
+      if (state.baseline === "filtered") {
+        const filteredForPool = overallEligible.filter(p => {
+          if (!matchesPosFilter(p.pos)) return false;
+          if (state.search.trim()) {
+            const q = state.search.trim().toLowerCase();
+            if (!p.name.toLowerCase().includes(q) && !p.team.toLowerCase().includes(q)) return false;
+          }
+          return true;
+        });
+        pool = filteredForPool.length >= 2 ? filteredForPool : topNPool;
+      } else if (state.baseline === "all") {
+        pool = overallEligible.length >= 2 ? overallEligible : scaledAll;
+      } else {
+        pool = topNPool.length >= 2 ? topNPool : (overallEligible.length >= 2 ? overallEligible : scaledAll);
+      }
+
+      // Pass 2: final Z-scores computed against chosen baseline pool
+      const statsMeta = computeStatsMeta(pool);
+      const scoredPool = scorePlayers(hasTopN ? topNPool : overallEligible, statsMeta, activeCats, activeWeightSum)
+        .sort((a, b) => b.displayValue - a.displayValue);
+
+      scoredPool.forEach((p, idx) => {
         p.rank = idx + 1;
         p.round = Math.floor(idx / state.leagueSize) + 1;
       });
 
-      const computed = rankedOverall.filter(p => {
+      const computed = scoredPool.filter(p => {
         if (!matchesPosFilter(p.pos)) return false;
         if (state.search.trim()) {
           const q = state.search.trim().toLowerCase();
@@ -519,7 +558,14 @@
         return ((va ?? 0) - (vb ?? 0)) * dir;
       });
 
-      return { rows: computed, avgFgPct: statsMeta.fgPct.avgPct, avgFtPct: statsMeta.ftPct.avgPct, activeCount: activeCats.length };
+      return {
+        rows: computed,
+        totalEligible: overallEligible.length,
+        baselineCount: pool.length,
+        avgFgPct: statsMeta.fgPct.avgPct,
+        avgFtPct: statsMeta.ftPct.avgPct,
+        activeCount: activeCats.length,
+      };
     }
 
     function getHeatmapStyle(zVal, isDark, isPunted) {
@@ -550,6 +596,16 @@
       el.classList.remove("hidden");
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(() => el.classList.add("hidden"), 5000);
+    }
+
+    function syncTopNButtons() {
+      document.querySelectorAll(".topn-btn").forEach(btn => {
+        const val = parseInt(btn.dataset.topn, 10);
+        const active = val === state.topN;
+        btn.className = active
+          ? "topn-btn px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-600 text-white transition"
+          : "topn-btn px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition";
+      });
     }
 
     function renderPuntControls() {
@@ -633,8 +689,10 @@
 
     function renderTable() {
       const isDark = document.documentElement.classList.contains("dark");
-      const { rows, avgFgPct, avgFtPct, activeCount } = computeRankings();
+      const { rows, totalEligible, baselineCount, avgFgPct, avgFtPct, activeCount } = computeRankings();
       document.getElementById("shownCount").textContent = rows.length;
+      document.getElementById("totalEligibleCount").textContent = totalEligible;
+      document.getElementById("baselinePoolCount").textContent = baselineCount;
       document.getElementById("activeCatCount").textContent = activeCount;
       document.getElementById("avgFgLabel").textContent = formatPct(avgFgPct);
       document.getElementById("avgFtLabel").textContent = formatPct(avgFtPct);
@@ -749,8 +807,8 @@
           p.z.ftV.toFixed(2), p.z.toV.toFixed(2), p.minus1Value.toFixed(3),
         ].join(","));
       });
-      downloadFile("hoopsrank_v6_export.csv", lines.join("\n"));
-      showToast(`Exported ${rows.length} players to hoopsrank_v6_export.csv`, "success");
+      downloadFile("hoopsrank_v7_export.csv", lines.join("\n"));
+      showToast(`Exported ${rows.length} players to hoopsrank_v7_export.csv`, "success");
     }
 
     function downloadTemplateCSV() {
@@ -870,7 +928,7 @@
       return trimmed;
     }
 
-    const SYNC_URL_STORAGE_KEY = "hoopsrank_v6_sync_url";
+    const SYNC_URL_STORAGE_KEY = "hoopsrank_v7_sync_url";
     function getSyncUrl() {
       return normalizeSyncUrl(localStorage.getItem(SYNC_URL_STORAGE_KEY) || DEFAULT_GITHUB_RAW_URL);
     }
@@ -920,6 +978,23 @@
       document.getElementById("minGamesInput").addEventListener("input", e => { state.minGames = Math.max(0, parseInt(e.target.value, 10) || 0); renderTable(); });
       document.getElementById("leagueSizeSelect").addEventListener("change", e => { state.leagueSize = parseInt(e.target.value, 10) || 8; renderTable(); });
       document.getElementById("baselineSelect").addEventListener("change", e => { state.baseline = e.target.value; renderTable(); });
+
+      document.getElementById("topNInput").addEventListener("input", e => {
+        const val = parseInt(e.target.value, 10);
+        state.topN = Number.isFinite(val) && val > 0 ? val : 0;
+        syncTopNButtons();
+        renderTable();
+      });
+
+      document.querySelectorAll(".topn-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const val = parseInt(btn.dataset.topn, 10) || 0;
+          state.topN = val;
+          document.getElementById("topNInput").value = val > 0 ? val : "";
+          syncTopNButtons();
+          renderTable();
+        });
+      });
 
       document.querySelectorAll(".mode-btn").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -975,7 +1050,8 @@
         state.mode = "perGame";
         state.colView = "both";
         state.leagueSize = 8;
-        state.baseline = "all";
+        state.baseline = "topN";
+        state.topN = 160;
         state.search = "";
         state.selectedPositions.clear();
         state.minGames = 0;
@@ -986,9 +1062,11 @@
         state.sortDir = "desc";
         document.getElementById("searchInput").value = "";
         document.getElementById("minGamesInput").value = "0";
+        document.getElementById("topNInput").value = "160";
         document.getElementById("leagueSizeSelect").value = "8";
-        document.getElementById("baselineSelect").value = "all";
+        document.getElementById("baselineSelect").value = "topN";
         document.getElementById("minus1Btn").textContent = "Minus-1: Off";
+        syncTopNButtons();
         sync8CatButton();
         renderPuntControls();
         renderPosControls();
@@ -1042,6 +1120,7 @@
     renderPuntControls();
     renderPosControls();
     renderWeightsDrawer();
+    syncTopNButtons();
     initEvents();
     initDriveModal();
     renderTable();
