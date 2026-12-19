@@ -2,9 +2,8 @@ name: Daily NBA Stats Update
 
 on:
   schedule:
-    # Runs daily at 12:00 UTC (7:00 AM EST)
-    - cron: "0 12 * * *"
-  workflow_dispatch: # Allows manual one-click run in GitHub Actions tab
+    - cron: "0 10 * * *"  # Daily at 10:00 UTC (5:00 AM EST / 6:00 AM EDT)
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -22,15 +21,18 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install nba_api pandas
+        run: pip install pandas nba-api requests lxml
 
       - name: Fetch latest 2026-27 NBA stats
         run: python fetch_nba_stats.py
 
       - name: Commit and push updated nba_stats.csv
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add nba_stats.csv
-          git diff --staged --quiet || git commit -m "Update nba_stats.csv"
-          git push
+          if [ -f nba_stats.csv ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add nba_stats.csv
+            git diff --staged --quiet || (git commit -m "chore: update nba_stats.csv" && git push)
+          else
+            echo "nba_stats.csv not found; skipping commit."
+          fi
