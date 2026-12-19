@@ -106,4 +106,62 @@ def build_output_dataframe(base_df: pd.DataFrame, adv_df: pd.DataFrame) -> pd.Da
     merged: Any = base_df.merge(
         adv_df[adv_cols].drop_duplicates(subset=["PLAYER_ID"]),
         on="PLAYER_ID",
-        how
+        how="left",
+    )
+
+    usg_series = (
+        merged["USG_PCT"].fillna(0) * 100
+        if "USG_PCT" in merged.columns
+        else pd.Series(0.0, index=merged.index)
+    )
+
+    out = pd.DataFrame({
+        "Name": merged["PLAYER_NAME"],
+        "Team": merged["TEAM_ABBREVIATION"],
+        "Pos": "",
+        "Inj": "",
+        "G": merged["GP"],
+        "MPG": pd.to_numeric(merged["MIN"], errors="coerce").fillna(0).round(2),
+        "PTS": pd.to_numeric(merged["PTS"], errors="coerce").fillna(0).round(2),
+        "3PM": pd.to_numeric(merged["FG3M"], errors="coerce").fillna(0).round(2),
+        "REB": pd.to_numeric(merged["REB"], errors="coerce").fillna(0).round(2),
+        "AST": pd.to_numeric(merged["AST"], errors="coerce").fillna(0).round(2),
+        "STL": pd.to_numeric(merged["STL"], errors="coerce").fillna(0).round(2),
+        "BLK": pd.to_numeric(merged["BLK"], errors="coerce").fillna(0).round(2),
+        "FG%": pd.to_numeric(merged["FG_PCT"], errors="coerce").fillna(0).round(3),
+        "FGA": pd.to_numeric(merged["FGA"], errors="coerce").fillna(0).round(2),
+        "FT%": pd.to_numeric(merged["FT_PCT"], errors="coerce").fillna(0).round(3),
+        "FTA": pd.to_numeric(merged["FTA"], errors="coerce").fillna(0).round(2),
+        "TO": pd.to_numeric(merged["TOV"], errors="coerce").fillna(0).round(2),
+        "USG%": pd.to_numeric(usg_series, errors="coerce").fillna(0).round(1),
+    })
+
+    out = out.dropna(subset=["Name"]).sort_values(by=["PTS", "Name"], ascending=[False, True])
+    return out
+
+
+def main() -> None:
+    try:
+        base_df = fetch_endpoint_with_retry("Base")
+        time.sleep(5)
+        adv_df = fetch_endpoint_with_retry("Advanced")
+    except Exception as exc:
+        if try_fallback_csv(OUTPUT_CSV):
+            return
+        if os.path.exists(OUTPUT_CSV) and os.path.getsize(OUTPUT_CSV) > 0:
+            print(f"Warning: {exc}. Preserving existing {OUTPUT_CSV}.")
+            return
+        raise
+
+    out = build_output_dataframe(base_df, adv_df)
+    if out.empty:
+        raise RuntimeError("Resulting player table is empty; refusing to overwrite CSV.")
+
+    tmp_path = f"{OUTPUT_CSV}.tmp"
+    out.to_csv(tmp_path, index=False)
+    os.replace(tmp_path, OUTPUT_CSV)
+    print(f"Saved {len(out)} players to {OUTPUT_CSV}")
+
+
+if __name__ == "__main__":
+    main()
