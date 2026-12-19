@@ -43,14 +43,14 @@ def patch_nba_api_session() -> None:
 
 def fetch_endpoint_with_retry(
     measure_type: str,
-    retries: int = 4,
-    base_timeout: int = 90,
-    backoff_seconds: int = 10,
+    retries: int = 2,
+    base_timeout: int = 20,
+    backoff_seconds: int = 5,
 ) -> pd.DataFrame:
     last_err: Exception | None = None
 
     for attempt in range(1, retries + 1):
-        timeout = base_timeout + (attempt - 1) * 30
+        timeout = base_timeout + (attempt - 1) * 10
         patch_nba_api_session()
         try:
             print(
@@ -73,9 +73,8 @@ def fetch_endpoint_with_retry(
             last_err = exc
             print(f"Attempt {attempt} failed for {measure_type}: {exc}")
             if attempt < retries:
-                sleep_for = backoff_seconds * attempt + (attempt * 3)
-                print(f"Waiting {sleep_for}s before retry...")
-                time.sleep(sleep_for)
+                print(f"Waiting {backoff_seconds}s before retry...")
+                time.sleep(backoff_seconds)
 
     raise RuntimeError(f"Failed to fetch {measure_type} after {retries} attempts") from last_err
 
@@ -88,7 +87,7 @@ def try_fallback_csv(output_path: str) -> bool:
 
     try:
         print(f"Attempting fallback CSV download from {fallback_url}...")
-        resp = requests.get(fallback_url, timeout=30)
+        resp = requests.get(fallback_url, timeout=20)
         resp.raise_for_status()
         df = pd.read_csv(pd.io.common.StringIO(resp.text))
         if "Name" not in df.columns or df.empty:
@@ -143,7 +142,7 @@ def build_output_dataframe(base_df: pd.DataFrame, adv_df: pd.DataFrame) -> pd.Da
 def main() -> None:
     try:
         base_df = fetch_endpoint_with_retry("Base")
-        time.sleep(5)
+        time.sleep(3)
         adv_df = fetch_endpoint_with_retry("Advanced")
     except Exception as exc:
         if try_fallback_csv(OUTPUT_CSV):
