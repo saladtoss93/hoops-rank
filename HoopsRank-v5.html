@@ -1,0 +1,1623 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+ <meta charset="UTF-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+ <title>HoopsRank — Fantasy Basketball Player Rankings</title>
+ <script src="https://cdn.tailwindcss.com"></script>
+ <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+ <link rel="preconnect" href="https://fonts.googleapis.com" />
+ <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+ <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+ <script>
+ tailwind.config = {
+ darkMode: 'class',
+ theme: {
+ extend: {
+ fontFamily: {
+ sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+ },
+ colors: {
+ brand: {
+ 50: '#eff6ff',
+ 100: '#dbeafe',
+ 500: '#2563eb',
+ 600: '#1d4ed8',
+ 700: '#1e40af',
+ },
+ },
+ },
+ },
+ };
+ </script>
+ <style>
+ * { box-sizing: border-box; }
+ body {
+ font-family: 'Inter', system-ui, -apple-system, sans-serif;
+ font-feature-settings: 'tnum' 1, 'cv02' 1;
+ font-variant-numeric: tabular-nums;
+ }
+
+ /* Sticky left columns for smooth horizontal scrolling */
+ .table-wrapper {
+ overflow-x: auto;
+ overflow-y: auto;
+ max-height: calc(100vh - 230px);
+ position: relative;
+ }
+ @media (max-width: 768px) {
+ .table-wrapper {
+ max-height: calc(100vh - 280px);
+ }
+ }
+
+ table {
+ border-collapse: separate;
+ border-spacing: 0;
+ }
+
+ thead th {
+ position: sticky;
+ top: 0;
+ z-index: 20;
+ background-color: #f1f5f9; /* solid slate-100 */
+ }
+ .dark thead th {
+ background-color: #1e293b; /* solid slate-800 */
+ }
+
+ .sticky-col-1 {
+ position: sticky;
+ left: 0;
+ z-index: 10;
+ min-width: 48px;
+ width: 48px;
+ }
+ .sticky-col-2 {
+ position: sticky;
+ left: 48px;
+ z-index: 10;
+ min-width: 64px;
+ width: 64px;
+ }
+ .sticky-col-3 {
+ position: sticky;
+ left: 112px;
+ z-index: 10;
+ min-width: 175px;
+ width: 175px;
+ border-right: 2px solid rgba(148, 163, 184, 0.35);
+ }
+
+ thead th.sticky-col-1,
+ thead th.sticky-col-2,
+ thead th.sticky-col-3 {
+ z-index: 30;
+ }
+
+ /* Custom thin scrollbar */
+ .table-wrapper::-webkit-scrollbar {
+ height: 8px;
+ width: 8px;
+ }
+ .table-wrapper::-webkit-scrollbar-track {
+ background: transparent;
+ }
+ .table-wrapper::-webkit-scrollbar-thumb {
+ background: rgba(148, 163, 184, 0.5);
+ border-radius: 9999px;
+ }
+ .table-wrapper::-webkit-scrollbar-thumb:hover {
+ background: rgba(100, 116, 139, 0.75);
+ }
+
+ /* Dynamic round separator border */
+ tr.round-start td {
+ border-top: 3px solid #334155 !important;
+ }
+ .dark tr.round-start td {
+ border-top: 3px solid #94a3b8 !important;
+ }
+
+ /* Punt toggle button styling */
+ .cat-pill {
+ transition: all 0.15s ease;
+ user-select: none;
+ }
+ .cat-pill.punted {
+ text-decoration: line-through;
+ opacity: 0.48;
+ }
+ </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+ <!-- Top Navbar -->
+ <header class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 py-2.5">
+ <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+ <div class="flex items-center gap-2.5">
+ <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-sm">
+ <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+ <circle cx="12" cy="12" r="10"></circle>
+ <path d="M2 12h20"></path>
+ <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+ </svg>
+ </div>
+ <div>
+ <h1 class="text-sm sm:text-base font-extrabold tracking-tight leading-none">
+ Hoops<span class="text-blue-600 dark:text-blue-400">Rank</span>
+ <span class="ml-1.5 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 align-middle">2026–27</span>
+ </h1>
+ <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Volume-Weighted Z-Score Fantasy Rankings</p>
+ </div>
+ </div>
+
+ <!-- Right Utility Actions -->
+ <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+ <button id="driveSyncBtn" class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition" title="Configure Google Drive Auto-Import (Apps Script URL)">
+ <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>
+ <span>Auto-Sync</span>
+ </button>
+
+ <label class="cursor-pointer inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+ <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+ <span>Import CSV / Excel</span>
+ <input id="csvUpload" type="file" accept=".csv,.xlsx,.xls" class="hidden" />
+ </label>
+
+ <button id="exportCsvBtn" class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition" title="Export current rankings & Z-scores as CSV">
+ <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+ <span class="hidden sm:inline">Export CSV</span>
+ </button>
+
+ <button id="templateCsvBtn" class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition" title="Download blank CSV template">
+ <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+ <span class="hidden md:inline">Template</span>
+ </button>
+
+ <button id="resetBtn" class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition" title="Reset filters, punts, weights & sample data">
+ <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+ <span class="hidden sm:inline">Reset</span>
+ </button>
+
+ <button id="themeToggleBtn" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition" title="Toggle Dark/Light Mode" aria-label="Toggle Dark Mode">
+ <svg id="sunIcon" class="w-4 h-4 hidden dark:block text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+ <svg id="moonIcon" class="w-4 h-4 block dark:hidden text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+ </button>
+ </div>
+ </div>
+ </header>
+
+ <!-- Main Container -->
+ <main class="max-w-[1600px] mx-auto px-3 sm:px-5 py-3 space-y-2.5">
+ <!-- Toast Banner -->
+ <div id="toastBanner" class="hidden rounded-lg px-3 py-2 text-xs font-medium flex items-center justify-between border"></div>
+
+ <!-- Compact Control Panel -->
+ <section class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-3 space-y-2.5">
+ <!-- Row 1: Primary Filters & Mode Controls -->
+ <div class="flex flex-wrap items-center gap-2.5">
+ <!-- Search -->
+ <div class="relative flex-1 min-w-[180px] max-w-xs">
+ <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+ <input id="searchInput" type="text" placeholder="Search player or team..." class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500" />
+ </div>
+
+ <!-- Min Games -->
+ <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1">
+ <span class="font-medium">Min G</span>
+ <input id="minGamesInput" type="number" min="0" max="82" value="0" class="w-10 text-xs bg-transparent text-center font-semibold focus:outline-none" />
+ </label>
+
+ <!-- League Size -->
+ <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+ <span class="font-medium hidden sm:inline">League:</span>
+ <select id="leagueSizeSelect" class="text-xs py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 font-medium focus:outline-none">
+ <option value="8" selected>8-Team</option>
+ <option value="10">10-Team</option>
+ <option value="12">12-Team</option>
+ <option value="14">14-Team</option>
+ <option value="16">16-Team</option>
+ </select>
+ </label>
+
+ <!-- Baseline Pool -->
+ <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+ <span class="font-medium hidden sm:inline">Pool:</span>
+ <select id="baselineSelect" class="text-xs py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 font-medium focus:outline-none">
+ <option value="all" selected>All Players</option>
+ <option value="filtered">Filtered Pool</option>
+ </select>
+ </label>
+
+ <!-- Mode: Per Game / Per 36 / Totals -->
+ <div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-medium">
+ <button data-mode="perGame" class="mode-btn px-2.5 py-1 rounded-md bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white">Per Game</button>
+ <button data-mode="per36" class="mode-btn px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">Per 36</button>
+ <button data-mode="totals" class="mode-btn px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">Totals</button>
+ </div>
+
+ <!-- Column View Toggle -->
+ <div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-medium">
+ <button data-colview="both" class="colview-btn px-2.5 py-1 rounded-md bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white">Both</button>
+ <button data-colview="stats" class="colview-btn px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">Stats</button>
+ <button data-colview="z" class="colview-btn px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">Z-Values</button>
+ </div>
+
+ <!-- 9-Cat / 8-Cat Quick Toggle -->
+ <button id="toggle8CatBtn" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+ 9-Cat
+ </button>
+
+ <!-- Minus-1 Value Toggle -->
+ <button id="minus1Btn" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition" title="Exclude each player's single worst active category from their Value">
+ Minus-1: Off
+ </button>
+ </div>
+
+ <!-- Row 2: Punt Toggles + Position Toggles + Expandable Weights -->
+ <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+ <div class="flex flex-wrap items-center gap-3">
+ <div class="flex flex-wrap items-center gap-1.5">
+ <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">Punt:</span>
+ <div id="puntContainer" class="flex flex-wrap items-center gap-1.5"></div>
+ </div>
+ <div class="hidden sm:block h-4 w-px bg-slate-200 dark:bg-slate-700"></div>
+ <div class="flex flex-wrap items-center gap-1.5">
+ <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">Pos:</span>
+ <div id="posContainer" class="flex flex-wrap items-center gap-1.5"></div>
+ </div>
+ </div>
+
+ <button id="toggleWeightsBtn" class="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline">
+ <span>Category Weights</span>
+ <svg id="weightsChevron" class="w-3.5 h-3.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+ </button>
+ </div>
+
+ <!-- Collapsible Custom Weights Drawer -->
+ <div id="weightsDrawer" class="hidden pt-2 border-t border-slate-100 dark:border-slate-800">
+ <div class="flex items-center justify-between mb-2">
+ <p class="text-[11px] text-slate-500 dark:text-slate-400">Adjust category multipliers (0.0 – 2.0) to customize your league's valuation profile. Default is 1.0.</p>
+ <button id="resetWeightsBtn" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline">Reset Weights</button>
+ </div>
+ <div id="weightsGrid" class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2"></div>
+ </div>
+ </section>
+
+ <!-- Summary Bar -->
+ <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-slate-500 dark:text-slate-400">
+ <div class="flex items-center gap-3 flex-wrap">
+ <span>Showing <strong id="shownCount" class="text-slate-800 dark:text-slate-200">0</strong> players</span>
+ <span>Active Cats: <strong id="activeCatCount" class="text-slate-800 dark:text-slate-200">9</strong></span>
+ <span>Baseline Avg FG%: <strong id="avgFgLabel" class="text-slate-800 dark:text-slate-200">.000</strong></span>
+ <span>Baseline Avg FT%: <strong id="avgFtLabel" class="text-slate-800 dark:text-slate-200">.000</strong></span>
+ </div>
+ <div class="flex items-center gap-1.5">
+ <span class="inline-block w-3 h-3 rounded-sm" style="background: rgb(248, 113, 113);"></span><span>Low</span>
+ <span class="inline-block w-3 h-3 rounded-sm border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"></span><span>0.00</span>
+ <span class="inline-block w-3 h-3 rounded-sm" style="background: rgb(52, 211, 153);"></span><span>High</span>
+ </div>
+ </div>
+
+ <!-- Main Data Table -->
+ <section class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+ <div class="table-wrapper">
+ <table class="w-full text-[11.5px] sm:text-xs whitespace-nowrap">
+ <thead id="tableHead" class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 select-none"></thead>
+ <tbody id="tableBody" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
+ </table>
+ </div>
+ </section>
+
+ <footer class="text-center text-[11px] text-slate-400 dark:text-slate-500 py-1">
+ HoopsRank local analytics engine &bull; Sample 2026–27 stats pre-loaded &bull; Import your own CSV, XLSX, or XLS file to analyze any league dataset.
+ </footer>
+ </main>
+
+ <!-- Cloud Auto-Sync Settings Modal (Option 3: GitHub Raw CSV or Google Drive) -->
+ <div id="driveModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+ <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl max-w-md w-full p-5 space-y-4">
+ <div class="flex items-center justify-between">
+ <h2 class="text-sm font-bold text-slate-900 dark:text-white">Cloud Auto-Sync (Option 3)</h2>
+ <button id="closeDriveModalBtn" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg leading-none">&times;</button>
+ </div>
+ <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+ Paste either a <strong>GitHub Raw CSV URL</strong> (from <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px]">nba_stats.csv</code> updated daily by GitHub Actions) <em>or</em> a Google Apps Script <strong>Web app URL</strong>. HoopsRank auto-detects the format and syncs on every page load.
+ </p>
+ <div class="space-y-1.5">
+ <label for="driveScriptUrlInput" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Raw CSV URL or Apps Script URL</label>
+ <input id="driveScriptUrlInput" type="url" placeholder="https://raw.githubusercontent.com/YOUR_USER/hoopsrank-data/main/nba_stats.csv" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40" />
+ </div>
+ <p id="lastSyncLabel" class="text-[11px] text-slate-400 dark:text-slate-500"></p>
+ <div class="flex items-center justify-between pt-2">
+ <button id="clearDriveUrlBtn" class="text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline">Disable &amp; Clear</button>
+ <div class="flex items-center gap-2">
+ <button id="cancelDriveModalBtn" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition">Cancel</button>
+ <button id="saveAndSyncDriveBtn" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition">Save &amp; Sync Now</button>
+ </div>
+ </div>
+ </div>
+ </div>
+
+ <script>
+ tailwind.config = {
+ darkMode: 'class',
+ theme: {
+ extend: {
+ fontFamily: {
+ sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+ },
+ colors: {
+ brand: {
+ 50: '#eff6ff',
+ 100: '#dbeafe',
+ 500: '#2563eb',
+ 600: '#1d4ed8',
+ 700: '#1e40af',
+ },
+ },
+ },
+ },
+ };
+ </script>
+ <style>
+ * { box-sizing: border-box; }
+ body {
+ font-family: 'Inter', system-ui, -apple-system, sans-serif;
+ font-feature-settings: 'tnum' 1, 'cv02' 1;
+ font-variant-numeric: tabular-nums;
+ }
+
+ /* Sticky left columns for smooth horizontal scrolling */
+ .table-wrapper {
+ overflow-x: auto;
+ overflow-y: auto;
+ max-height: calc(100vh - 230px);
+ position: relative;
+ }
+ @media (max-width: 768px) {
+ .table-wrapper {
+ max-height: calc(100vh - 280px);
+ }
+ }
+
+ table {
+ border-collapse: separate;
+ border-spacing: 0;
+ }
+
+ thead th {
+ position: sticky;
+ top: 0;
+ z-index: 20;
+ background-color: #f1f5f9; /* solid slate-100 */
+ }
+ .dark thead th {
+ background-color: #1e293b; /* solid slate-800 */
+ }
+
+ .sticky-col-1 {
+ position: sticky;
+ left: 0;
+ z-index: 10;
+ min-width: 48px;
+ width: 48px;
+ }
+ .sticky-col-2 {
+ position: sticky;
+ left: 48px;
+ z-index: 10;
+ min-width: 64px;
+ width: 64px;
+ }
+ .sticky-col-3 {
+ position: sticky;
+ left: 112px;
+ z-index: 10;
+ min-width: 175px;
+ width: 175px;
+ border-right: 2px solid rgba(148, 163, 184, 0.35);
+ }
+
+ thead th.sticky-col-1,
+ thead th.sticky-col-2,
+ thead th.sticky-col-3 {
+ z-index: 30;
+ }
+
+ /* Custom thin scrollbar */
+ .table-wrapper::-webkit-scrollbar {
+ height: 8px;
+ width: 8px;
+ }
+ .table-wrapper::-webkit-scrollbar-track {
+ background: transparent;
+ }
+ .table-wrapper::-webkit-scrollbar-thumb {
+ background: rgba(148, 163, 184, 0.5);
+ border-radius: 9999px;
+ }
+ .table-wrapper::-webkit-scrollbar-thumb:hover {
+ background: rgba(100, 116, 139, 0.75);
+ }
+
+ /* Dynamic round separator border */
+ tr.round-start td {
+ border-top: 3px solid #334155 !important;
+ }
+ .dark tr.round-start td {
+ border-top: 3px solid #94a3b8 !important;
+ }
+
+ /* Punt toggle button styling */
+ .cat-pill {
+ transition: all 0.15s ease;
+ user-select: none;
+ }
+ .cat-pill.punted {
+ text-decoration: line-through;
+ opacity: 0.48;
+ }
+ </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+ <!-- Top Navbar -->
+ <header class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 py-2.5">
+ <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+ <div class="flex items-center gap-2.5">
+ <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-sm">
+ <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+ <circle cx="12" cy="12" r="10"></circle>
+ <path d="M2 12h20"></path>
+ <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+ </svg>
+ </div>
+ <div>
+ <h1 class="text-sm sm:text-base font-extrabold tracking-tight leading-none">
+ Hoops<span class="text-blue-600 dark:text-blue-400">Rank</span>
+ <span class="ml-1.5 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 align-middle">2026–27</span>
+ </h1>
+ <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Volume-Weighted Z-Score Fantasy Rankings</p>
+ </div>
+ </div>
+
+ <!-- Right Utility Actions -->
+ <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+ <button id="driveSyncBtn" class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition" title="Configure Google Drive Auto-Import (Apps Script URL)">
+ <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>
+ <span>Auto-Sync</span>
+ </button>
+
+ <label class="cursor-pointer inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+ <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+ <span>Import CSV / Excel</span>
+ <input id="csvUpload" type="file" accept=".csv,.xlsx,.xls" class="hidden" />
+ </label>
+
+ <button id="exportCsvBtn" class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition" title="Export current rankings & Z-scores as CSV">
+ <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+ <span class="hidden sm:inline">Export CSV</span>
+ </button>
+
+ <button id="templateCsvBtn" class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition" title="Download blank CSV template">
+ <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+ <span class="hidden md:inline">Template</span>
+ </button>
+
+ <button id="resetBtn" class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition" title="Reset filters, punts, weights & sample data">
+ <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+ <span class="hidden sm:inline">Reset</span>
+ </button>
+
+ <button id="themeToggleBtn" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition" title="Toggle Dark/Light Mode" aria-label="Toggle Dark Mode">
+ <svg id="sunIcon" class="w-4 h-4 hidden dark:block text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+ <svg id="moonIcon" class="w-4 h-4 block dark:hidden text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+ </button>
+ </div>
+ </div>
+ </header>
+
+ <!-- Main Container -->
+ <main class="max-w-[1600px] mx-auto px-3 sm:px-5 py-3 space-y-2.5">
+ <!-- Toast Banner -->
+ <div id="toastBanner" class="hidden rounded-lg px-3 py-2 text-xs font-medium flex items-center justify-between border"></div>
+
+ <!-- Compact Control Panel -->
+ <section class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-3 space-y-2.5">
+ <!-- Row 1: Primary Filters & Mode Controls -->
+ <div class="flex flex-wrap items-center gap-2.5">
+ <!-- Search -->
+ <div class="relative flex-1 min-w-[180px] max-w-xs">
+ <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+ <input id="searchInput" type="text" placeholder="Search player or team..." class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500" />
+ </div>
+
+ <!-- Min Games -->
+ <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1">
+ <span class="font-medium">Min G</span>
+ <input id="minGamesInput" type="number" min="0" max="82" value="0" class="w-10 text-xs bg-transparent text-center font-semibold focus:outline-none" />
+ </label>
+
+ <!-- League Size -->
+ <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+ <span class="font-medium hidden sm:inline">League:</span>
+ <select id="leagueSizeSelect" class="text-xs py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 font-medium focus:outline-none">
+ <option value="8" selected>8-Team</option>
+ <option value="10">10-Team</option>
+ <option value="12">12-Team</option>
+ <option value="14">14-Team</option>
+ <option value="16">16-Team</option>
+ </select>
+ </label>
+
+ <!-- Baseline Pool -->
+ <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+ <span class="font-medium hidden sm:inline">Pool:</span>
+ <select id="baselineSelect" class="text-xs py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 font-medium focus:outline-none">
+ <option value="all" selected>All Players</option>
+ <option value="filtered">Filtered Pool</option>
+ </select>
+ </label>
+
+ <!-- Mode: Per Game / Per 36 / Totals -->
+ <div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-medium">
+ <button data-mode="perGame" class="mode-btn px-2.5 py-1 rounded-md bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white">Per Game</button>
+ <button data-mode="per36" class="mode-btn px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">Per 36</button>
+ <button data-mode="totals" class="mode-btn px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">Totals</button>
+ </div>
+
+ <!-- Column View Toggle -->
+ <div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-medium">
+ <button data-colview="both" class="colview-btn px-2.5 py-1 rounded-md bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white">Both</button>
+ <button data-colview="stats" class="colview-btn px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">Stats</button>
+ <button data-colview="z" class="colview-btn px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">Z-Values</button>
+ </div>
+
+ <!-- 9-Cat / 8-Cat Quick Toggle -->
+ <button id="toggle8CatBtn" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+ 9-Cat
+ </button>
+
+ <!-- Minus-1 Value Toggle -->
+ <button id="minus1Btn" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition" title="Exclude each player's single worst active category from their Value">
+ Minus-1: Off
+ </button>
+ </div>
+
+ <!-- Row 2: Punt Toggles + Position Toggles + Expandable Weights -->
+ <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+ <div class="flex flex-wrap items-center gap-3">
+ <div class="flex flex-wrap items-center gap-1.5">
+ <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">Punt:</span>
+ <div id="puntContainer" class="flex flex-wrap items-center gap-1.5"></div>
+ </div>
+ <div class="hidden sm:block h-4 w-px bg-slate-200 dark:bg-slate-700"></div>
+ <div class="flex flex-wrap items-center gap-1.5">
+ <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">Pos:</span>
+ <div id="posContainer" class="flex flex-wrap items-center gap-1.5"></div>
+ </div>
+ </div>
+
+ <button id="toggleWeightsBtn" class="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline">
+ <span>Category Weights</span>
+ <svg id="weightsChevron" class="w-3.5 h-3.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+ </button>
+ </div>
+
+ <!-- Collapsible Custom Weights Drawer -->
+ <div id="weightsDrawer" class="hidden pt-2 border-t border-slate-100 dark:border-slate-800">
+ <div class="flex items-center justify-between mb-2">
+ <p class="text-[11px] text-slate-500 dark:text-slate-400">Adjust category multipliers (0.0 – 2.0) to customize your league's valuation profile. Default is 1.0.</p>
+ <button id="resetWeightsBtn" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline">Reset Weights</button>
+ </div>
+ <div id="weightsGrid" class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2"></div>
+ </div>
+ </section>
+
+ <!-- Summary Bar -->
+ <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-slate-500 dark:text-slate-400">
+ <div class="flex items-center gap-3 flex-wrap">
+ <span>Showing <strong id="shownCount" class="text-slate-800 dark:text-slate-200">0</strong> players</span>
+ <span>Active Cats: <strong id="activeCatCount" class="text-slate-800 dark:text-slate-200">9</strong></span>
+ <span>Baseline Avg FG%: <strong id="avgFgLabel" class="text-slate-800 dark:text-slate-200">.000</strong></span>
+ <span>Baseline Avg FT%: <strong id="avgFtLabel" class="text-slate-800 dark:text-slate-200">.000</strong></span>
+ </div>
+ <div class="flex items-center gap-1.5">
+ <span class="inline-block w-3 h-3 rounded-sm" style="background: rgb(248, 113, 113);"></span><span>Low</span>
+ <span class="inline-block w-3 h-3 rounded-sm border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"></span><span>0.00</span>
+ <span class="inline-block w-3 h-3 rounded-sm" style="background: rgb(52, 211, 153);"></span><span>High</span>
+ </div>
+ </div>
+
+ <!-- Main Data Table -->
+ <section class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+ <div class="table-wrapper">
+ <table class="w-full text-[11.5px] sm:text-xs whitespace-nowrap">
+ <thead id="tableHead" class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 select-none"></thead>
+ <tbody id="tableBody" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
+ </table>
+ </div>
+ </section>
+
+ <footer class="text-center text-[11px] text-slate-400 dark:text-slate-500 py-1">
+ HoopsRank local analytics engine &bull; Sample 2026–27 stats pre-loaded &bull; Import your own CSV, XLSX, or XLS file to analyze any league dataset.
+ </footer>
+ </main>
+
+ <!-- Google Drive Auto-Sync Settings Modal -->
+ <div id="driveModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+ <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl max-w-md w-full p-5 space-y-4">
+ <div class="flex items-center justify-between">
+ <h2 class="text-sm font-bold text-slate-900 dark:text-white">Google Drive Auto-Sync</h2>
+ <button id="closeDriveModalBtn" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg leading-none">&times;</button>
+ </div>
+ <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+ Paste your deployed Google Apps Script <strong>Web app URL</strong> below. On every page load, HoopsRank will automatically fetch the latest <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px]">BBM_PlayerRankings.xls</code> from your Drive by exact filename.
+ </p>
+ <div class="space-y-1.5">
+ <label for="driveScriptUrlInput" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Apps Script Web App URL</label>
+ <input id="driveScriptUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40" />
+ </div>
+ <div class="flex items-center justify-between pt-2">
+ <button id="clearDriveUrlBtn" class="text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline">Disable &amp; Clear</button>
+ <div class="flex items-center gap-2">
+ <button id="cancelDriveModalBtn" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition">Cancel</button>
+ <button id="saveAndSyncDriveBtn" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition">Save &amp; Sync Now</button>
+ </div>
+ </div>
+ </div>
+ </div>
+
+
+ <script>
+ /*************************************************************************
+ * 1. Pre-Loaded 2026-27 Season Sample Data (25 Top NBA Players)
+ *************************************************************************/
+ const DEFAULT_PLAYERS = [
+ { name: "Nikola Jokic", team: "DEN", pos: "C", inj: "", g: 68, mpg: 35.8, pts: 28.4, tpm: 1.9, reb: 12.6, ast: 9.8, stl: 1.5, blk: 0.9, fgPct: 0.582, fga: 18.8, ftPct: 0.824, fta: 6.3, to: 3.1, usg: 30.2 },
+ { name: "Victor Wembanyama", team: "SAS", pos: "C", inj: "", g: 66, mpg: 33.4, pts: 26.8, tpm: 2.9, reb: 11.4, ast: 4.1, stl: 1.3, blk: 3.9, fgPct: 0.491, fga: 19.6, ftPct: 0.835, fta: 6.1, to: 3.4, usg: 31.8 },
+ { name: "Shai Gilgeous-Alexander", team: "OKC", pos: "PG", inj: "", g: 70, mpg: 34.1, pts: 31.5, tpm: 2.1, reb: 5.3, ast: 6.4, stl: 1.9, blk: 1.0, fgPct: 0.528, fga: 20.9, ftPct: 0.892, fta: 8.6, to: 2.3, usg: 33.1 },
+ { name: "Luka Doncic", team: "LAL", pos: "PG", inj: "GTD", g: 61, mpg: 36.4, pts: 30.6, tpm: 3.7, reb: 8.7, ast: 8.9, stl: 1.6, blk: 0.5, fgPct: 0.481, fga: 21.8, ftPct: 0.785, fta: 8.1, to: 3.8, usg: 34.6 },
+ { name: "Anthony Davis", team: "DAL", pos: "PF/C", inj: "", g: 62, mpg: 34.6, pts: 25.1, tpm: 0.6, reb: 11.9, ast: 3.4, stl: 1.2, blk: 2.3, fgPct: 0.538, fga: 17.6, ftPct: 0.802, fta: 6.8, to: 2.1, usg: 27.4 },
+ { name: "Karl-Anthony Towns", team: "NYK", pos: "C", inj: "", g: 67, mpg: 33.9, pts: 24.4, tpm: 2.4, reb: 12.1, ast: 3.1, stl: 0.9, blk: 0.8, fgPct: 0.526, fga: 16.9, ftPct: 0.848, fta: 5.4, to: 2.6, usg: 26.8 },
+ { name: "Jayson Tatum", team: "BOS", pos: "SF/PF", inj: "", g: 69, mpg: 35.7, pts: 27.2, tpm: 3.5, reb: 8.5, ast: 5.4, stl: 1.1, blk: 0.6, fgPct: 0.464, fga: 20.1, ftPct: 0.822, fta: 6.5, to: 2.7, usg: 30.5 },
+ { name: "Stephen Curry", team: "GSW", pos: "PG", inj: "", g: 63, mpg: 32.5, pts: 25.6, tpm: 4.7, reb: 4.5, ast: 6.2, stl: 1.0, blk: 0.3, fgPct: 0.459, fga: 18.7, ftPct: 0.928, fta: 4.6, to: 2.8, usg: 29.9 },
+ { name: "Cooper Flagg", team: "DAL", pos: "SF/PF", inj: "", g: 68, mpg: 32.8, pts: 19.8, tpm: 1.7, reb: 7.9, ast: 4.3, stl: 1.5, blk: 1.6, fgPct: 0.486, fga: 15.2, ftPct: 0.811, fta: 4.5, to: 2.2, usg: 23.8 },
+ { name: "Anthony Edwards", team: "MIN", pos: "SG/SF", inj: "", g: 71, mpg: 35.4, pts: 27.9, tpm: 3.6, reb: 5.7, ast: 4.8, stl: 1.3, blk: 0.6, fgPct: 0.461, fga: 20.7, ftPct: 0.831, fta: 6.4, to: 3.0, usg: 31.6 },
+ { name: "Tyrese Haliburton", team: "IND", pos: "PG", inj: "", g: 66, mpg: 33.8, pts: 20.4, tpm: 3.1, reb: 3.8, ast: 10.6, stl: 1.4, blk: 0.6, fgPct: 0.478, fga: 15.4, ftPct: 0.864, fta: 3.2, to: 1.9, usg: 24.1 },
+ { name: "Cade Cunningham", team: "DET", pos: "PG/SG", inj: "", g: 65, mpg: 35.1, pts: 25.4, tpm: 2.4, reb: 6.2, ast: 8.8, stl: 1.1, blk: 0.7, fgPct: 0.468, fga: 19.9, ftPct: 0.854, fta: 5.3, to: 3.9, usg: 31.4 },
+ { name: "Tyrese Maxey", team: "PHI", pos: "PG/SG", inj: "", g: 64, mpg: 36.2, pts: 26.7, tpm: 3.3, reb: 3.6, ast: 6.3, stl: 1.5, blk: 0.4, fgPct: 0.456, fga: 20.4, ftPct: 0.881, fta: 5.6, to: 2.1, usg: 29.2 },
+ { name: "Scottie Barnes", team: "TOR", pos: "SF/PF", inj: "", g: 65, mpg: 34.4, pts: 20.9, tpm: 1.4, reb: 8.2, ast: 6.5, stl: 1.5, blk: 1.3, fgPct: 0.474, fga: 16.6, ftPct: 0.779, fta: 4.8, to: 2.9, usg: 26.1 },
+ { name: "Alperen Sengun", team: "HOU", pos: "C", inj: "", g: 69, mpg: 32.2, pts: 21.3, tpm: 0.6, reb: 10.6, ast: 5.3, stl: 1.2, blk: 0.9, fgPct: 0.521, fga: 15.8, ftPct: 0.728, fta: 5.7, to: 2.5, usg: 26.9 },
+ { name: "Donovan Mitchell", team: "CLE", pos: "SG", inj: "", g: 68, mpg: 33.1, pts: 25.2, tpm: 3.4, reb: 4.4, ast: 5.2, stl: 1.5, blk: 0.3, fgPct: 0.466, fga: 19.1, ftPct: 0.858, fta: 4.9, to: 2.4, usg: 30.1 },
+ { name: "Chet Holmgren", team: "OKC", pos: "PF/C", inj: "", g: 64, mpg: 29.8, pts: 18.2, tpm: 1.8, reb: 8.8, ast: 2.4, stl: 0.8, blk: 2.7, fgPct: 0.514, fga: 12.8, ftPct: 0.798, fta: 4.2, to: 1.8, usg: 22.3 },
+ { name: "Dyson Daniels", team: "ATL", pos: "PG/SG", inj: "", g: 70, mpg: 33.6, pts: 14.8, tpm: 1.3, reb: 5.6, ast: 4.4, stl: 2.8, blk: 0.7, fgPct: 0.483, fga: 12.1, ftPct: 0.692, fta: 2.1, to: 1.9, usg: 18.4 },
+ { name: "Jamal Murray", team: "DEN", pos: "PG/SG", inj: "", g: 63, mpg: 34.0, pts: 22.1, tpm: 2.7, reb: 4.1, ast: 6.4, stl: 1.2, blk: 0.4, fgPct: 0.479, fga: 17.3, ftPct: 0.874, fta: 3.9, to: 2.1, usg: 26.2 },
+ { name: "Bam Adebayo", team: "MIA", pos: "C", inj: "", g: 69, mpg: 34.2, pts: 18.9, tpm: 0.7, reb: 10.2, ast: 4.1, stl: 1.3, blk: 0.9, fgPct: 0.512, fga: 14.4, ftPct: 0.768, fta: 4.9, to: 2.0, usg: 23.7 },
+ { name: "Kevin Durant", team: "PHX", pos: "SF/PF", inj: "GTD", g: 60, mpg: 35.5, pts: 26.4, tpm: 2.5, reb: 6.4, ast: 4.5, stl: 0.8, blk: 1.2, fgPct: 0.522, fga: 18.4, ftPct: 0.869, fta: 5.8, to: 2.9, usg: 28.4 },
+ { name: "Giannis Antetokounmpo", team: "MIL", pos: "PF", inj: "", g: 65, mpg: 34.9, pts: 30.2, tpm: 0.4, reb: 11.8, ast: 6.1, stl: 1.0, blk: 1.2, fgPct: 0.604, fga: 19.2, ftPct: 0.642, fta: 10.2, to: 3.3, usg: 34.2 },
+ { name: "Jalen Brunson", team: "NYK", pos: "PG", inj: "", g: 69, mpg: 34.8, pts: 26.8, tpm: 2.5, reb: 3.3, ast: 7.4, stl: 0.9, blk: 0.1, fgPct: 0.484, fga: 19.7, ftPct: 0.842, fta: 6.3, to: 2.3, usg: 30.8 },
+ { name: "Evan Mobley", team: "CLE", pos: "PF/C", inj: "", g: 67, mpg: 31.6, pts: 18.7, tpm: 1.1, reb: 9.5, ast: 3.2, stl: 0.9, blk: 1.8, fgPct: 0.556, fga: 13.1, ftPct: 0.742, fta: 4.4, to: 1.9, usg: 22.9 },
+ { name: "Devin Booker", team: "PHX", pos: "SG/PG", inj: "", g: 67, mpg: 35.8, pts: 26.1, tpm: 2.4, reb: 4.2, ast: 6.8, stl: 1.0, blk: 0.4, fgPct: 0.472, fga: 19.3, ftPct: 0.896, fta: 6.1, to: 2.6, usg: 29.4 },
+ ];
+
+ /*************************************************************************
+ * 2. Category Definitions & Application State
+ *************************************************************************/
+ const CATEGORIES = [
+ { key: "pts", label: "PTS", zKey: "pV", zLabel: "pV", type: "count", lowerBetter: false },
+ { key: "tpm", label: "3PM", zKey: "t3V", zLabel: "3V", type: "count", lowerBetter: false },
+ { key: "reb", label: "REB", zKey: "rV", zLabel: "rV", type: "count", lowerBetter: false },
+ { key: "ast", label: "AST", zKey: "aV", zLabel: "aV", type: "count", lowerBetter: false },
+ { key: "stl", label: "STL", zKey: "sV", zLabel: "sV", type: "count", lowerBetter: false },
+ { key: "blk", label: "BLK", zKey: "bV", zLabel: "bV", type: "count", lowerBetter: false },
+ { key: "fgPct", label: "FG%", zKey: "fgV", zLabel: "fg%V", type: "pct", attKey: "fga", lowerBetter: false },
+ { key: "ftPct", label: "FT%", zKey: "ftV", zLabel: "ft%V", type: "pct", attKey: "fta", lowerBetter: false },
+ { key: "to", label: "TO", zKey: "toV", zLabel: "toV", type: "count", lowerBetter: true },
+ ];
+
+ let state = {
+ players: structuredClone(DEFAULT_PLAYERS),
+ mode: "perGame", // perGame | per36 | totals
+ colView: "both", // both | stats | z
+ leagueSize: 8,
+ baseline: "all", // all | filtered
+ search: "",
+ selectedPositions: new Set(), // empty = ALL
+ minGames: 0,
+ minus1: false,
+ punted: new Set(),
+ weights: Object.fromEntries(CATEGORIES.map(c => [c.key, 1.0])),
+ sortBy: "value",
+ sortDir: "desc",
+ };
+
+ /*************************************************************************
+ * 3. Statistical Helpers & Live Z-Score Engine
+ *************************************************************************/
+ function scaleStat(val, player, mode) {
+ if (mode === "per36") {
+ return player.mpg > 0 ? val * (36 / player.mpg) : 0;
+ }
+ if (mode === "totals") {
+ return val * player.g;
+ }
+ return val;
+ }
+
+ function getScaledPlayer(p, mode) {
+ return {
+ ...p,
+ s_pts: scaleStat(p.pts, p, mode),
+ s_tpm: scaleStat(p.tpm, p, mode),
+ s_reb: scaleStat(p.reb, p, mode),
+ s_ast: scaleStat(p.ast, p, mode),
+ s_stl: scaleStat(p.stl, p, mode),
+ s_blk: scaleStat(p.blk, p, mode),
+ s_fga: scaleStat(p.fga, p, mode),
+ s_fta: scaleStat(p.fta, p, mode),
+ s_to: scaleStat(p.to, p, mode),
+ s_fgPct: p.fgPct,
+ s_ftPct: p.ftPct,
+ };
+ }
+
+ function mean(arr) {
+ if (!arr.length) return 0;
+ return arr.reduce((a, b) => a + b, 0) / arr.length;
+ }
+
+ function stdDev(arr, m) {
+ if (arr.length < 2) return 1;
+ const variance = arr.reduce((acc, v) => acc + Math.pow(v - m, 2), 0) / arr.length;
+ return Math.sqrt(variance) || 1;
+ }
+
+ function matchesPosFilter(playerPos) {
+ if (state.selectedPositions.size === 0) return true;
+ const tokens = playerPos.toUpperCase().split(/[\/,\s-]+/).filter(Boolean);
+ return tokens.some(t => state.selectedPositions.has(t));
+ }
+
+ function computeRankings() {
+ const scaledAll = state.players.map(p => getScaledPlayer(p, state.mode));
+
+ // Apply display filters
+ const filteredForPool = scaledAll.filter(p => {
+ if (state.minGames > 0 && p.g < state.minGames) return false;
+ if (!matchesPosFilter(p.pos)) return false;
+ if (state.search.trim()) {
+ const q = state.search.trim().toLowerCase();
+ if (!p.name.toLowerCase().includes(q) && !p.team.toLowerCase().includes(q)) return false;
+ }
+ return true;
+ });
+
+ // Baseline pool for Z-score calculation
+ const pool = (state.baseline === "filtered" && filteredForPool.length >= 2) ? filteredForPool : scaledAll;
+
+ // Calculate league averages & standard deviations for counting stats
+ const statsMeta = {};
+ CATEGORIES.forEach(cat => {
+ if (cat.type === "count") {
+ const vals = pool.map(p => p["s_" + cat.key]);
+ const m = mean(vals);
+ const sd = stdDev(vals, m);
+ statsMeta[cat.key] = { mean: m, sd };
+ } else {
+ // Volume-weighted league average percentage
+ const attKey = "s_" + cat.attKey;
+ const totalAtt = pool.reduce((sum, p) => sum + p[attKey], 0);
+ const totalMade = pool.reduce((sum, p) => sum + (p[attKey] * p["s_" + cat.key]), 0);
+ const avgPct = totalAtt > 0 ? totalMade / totalAtt : 0;
+
+ // Raw percentage impact = (playerPct - leagueAvgPct) * playerAttempts
+ const impacts = pool.map(p => (p["s_" + cat.key] - avgPct) * p[attKey]);
+ const mImp = mean(impacts);
+ const sdImp = stdDev(impacts, mImp);
+ statsMeta[cat.key] = { avgPct, meanImp: mImp, sdImp };
+ }
+ });
+
+ const activeCats = CATEGORIES.filter(c => !state.punted.has(c.key));
+ const activeWeightSum = activeCats.reduce((sum, c) => sum + (state.weights[c.key] ?? 1), 0);
+
+ // Compute Z-scores on the overall eligible pool (respecting Min Games) so Rank & Round carry over
+ const overallEligible = scaledAll.filter(p => state.minGames <= 0 || p.g >= state.minGames);
+ const computedAll = overallEligible.map(p => {
+ const z = {};
+ CATEGORIES.forEach(cat => {
+ if (cat.type === "count") {
+ const { mean: m, sd } = statsMeta[cat.key];
+ const rawZ = (p["s_" + cat.key] - m) / sd;
+ z[cat.zKey] = cat.lowerBetter ? -rawZ : rawZ;
+ } else {
+ const { avgPct, meanImp, sdImp } = statsMeta[cat.key];
+ const att = p["s_" + cat.attKey];
+ const impact = (p["s_" + cat.key] - avgPct) * att;
+ z[cat.zKey] = (impact - meanImp) / sdImp;
+ }
+ });
+
+ // Weighted total value over active categories
+ let totalWeighted = 0;
+ let activeWeightedList = [];
+ activeCats.forEach(cat => {
+ const w = state.weights[cat.key] ?? 1;
+ const wz = z[cat.zKey] * w;
+ totalWeighted += wz;
+ activeWeightedList.push({ z: z[cat.zKey], w, wz });
+ });
+
+ const value = activeWeightSum > 0 ? totalWeighted / activeWeightSum : 0;
+
+ // Minus-1 Value: drop single worst active category (unweighted lowest Z)
+ let minus1Value = value;
+ if (activeWeightedList.length > 1) {
+ let worstIdx = 0;
+ for (let i = 1; i < activeWeightedList.length; i++) {
+ if (activeWeightedList[i].z < activeWeightedList[worstIdx].z) worstIdx = i;
+ }
+ const remWeight = activeWeightSum - activeWeightedList[worstIdx].w;
+ const remTotal = totalWeighted - activeWeightedList[worstIdx].wz;
+ minus1Value = remWeight > 0 ? remTotal / remWeight : 0;
+ }
+
+ return {
+ ...p,
+ z,
+ value,
+ minus1Value,
+ displayValue: state.minus1 ? minus1Value : value,
+ };
+ });
+
+ // Assign overall Rank & Round based on displayValue descending BEFORE position/search filter
+ const rankedOverall = [...computedAll].sort((a, b) => b.displayValue - a.displayValue);
+ rankedOverall.forEach((p, idx) => {
+ p.rank = idx + 1;
+ p.round = Math.floor(idx / state.leagueSize) + 1;
+ });
+
+ // Now filter down by selected positions & search query, preserving overall rank & round
+ const computed = rankedOverall.filter(p => {
+ if (!matchesPosFilter(p.pos)) return false;
+ if (state.search.trim()) {
+ const q = state.search.trim().toLowerCase();
+ if (!p.name.toLowerCase().includes(q) && !p.team.toLowerCase().includes(q)) return false;
+ }
+ return true;
+ });
+
+ // Apply user's selected sort column
+ computed.sort((a, b) => {
+ const dir = state.sortDir === "asc" ? 1 : -1;
+ const key = state.sortBy;
+ if (key === "name" || key === "team" || key === "pos") {
+ return a[key].localeCompare(b[key]) * dir;
+ }
+ let va, vb;
+ if (key === "rank") { va = a.rank; vb = b.rank; }
+ else if (key === "value") { va = a.displayValue; vb = b.displayValue; }
+ else if (key === "minus1") { va = a.minus1Value; vb = b.minus1Value; }
+ else if (key.endsWith("V")) { va = a.z[key]; vb = b.z[key]; }
+ else if (key === "g" || key === "mpg" || key === "usg" || key === "fgPct" || key === "ftPct") {
+ va = a[key]; vb = b[key];
+ } else {
+ va = a["s_" + key]; vb = b["s_" + key];
+ }
+ return ((va ?? 0) - (vb ?? 0)) * dir;
+ });
+
+ return {
+ rows: computed,
+ avgFgPct: statsMeta.fgPct.avgPct,
+ avgFtPct: statsMeta.ftPct.avgPct,
+ activeCount: activeCats.length,
+ };
+ }
+
+ /*************************************************************************
+ * 4. Heatmap Color Generator (Green -> White -> Red/Pink)
+ *************************************************************************/
+ function getHeatmapStyle(zVal, isDark, isPunted) {
+ if (isPunted) {
+ return isDark
+ ? "background-color: rgba(30,41,59,0.45); color: rgba(148,163,184,0.45);"
+ : "background-color: rgba(241,245,249,0.85); color: rgba(148,163,184,0.65);";
+ }
+ const clamped = Math.max(-3.0, Math.min(3.0, zVal));
+ const intensity = Math.abs(clamped) / 3.0;
+ if (clamped >= 0) {
+ // Green gradient
+ const alpha = isDark ? (0.08 + intensity * 0.55) : (0.05 + intensity * 0.65);
+ return `background-color: rgba(16, 185, 129, ${alpha.toFixed(2)});`;
+ } else {
+ // Red/pink gradient
+ const alpha = isDark ? (0.08 + intensity * 0.55) : (0.05 + intensity * 0.62);
+ return `background-color: rgba(239, 68, 68, ${alpha.toFixed(2)});`;
+ }
+ }
+
+ /*************************************************************************
+ * 5. Rendering Functions
+ *************************************************************************/
+ function showToast(msg, type = "info") {
+ const el = document.getElementById("toastBanner");
+ const styles = {
+ info: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800",
+ success: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800",
+ error: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800",
+ };
+ el.className = `rounded-lg px-3 py-2 text-xs font-medium flex items-center justify-between border ${styles[type] || styles.info}`;
+ el.innerHTML = `<span>${msg}</span><button onclick="this.parentElement.classList.add('hidden')" class="ml-3 font-bold opacity-70 hover:opacity-100">&times;</button>`;
+ el.classList.remove("hidden");
+ clearTimeout(window._toastTimer);
+ window._toastTimer = setTimeout(() => el.classList.add("hidden"), 4500);
+ }
+
+ function renderPuntControls() {
+ const container = document.getElementById("puntContainer");
+ container.innerHTML = CATEGORIES.map(cat => {
+ const isPunted = state.punted.has(cat.key);
+ return `
+ <button data-punt="${cat.key}" class="cat-pill text-[11px] font-bold px-2.5 py-1 rounded-full border ${
+ isPunted
+ ? "punted bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700"
+ : "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/60"
+ }">${cat.label}</button>
+ `;
+ }).join("");
+
+ container.querySelectorAll("[data-punt]").forEach(btn => {
+ btn.addEventListener("click", () => {
+ const k = btn.dataset.punt;
+ if (state.punted.has(k)) state.punted.delete(k);
+ else state.punted.add(k);
+ sync8CatButton();
+ renderPuntControls();
+ renderTable();
+ });
+ });
+ }
+
+ const POSITIONS = ["ALL", "PG", "SG", "SF", "PF", "C"];
+ function renderPosControls() {
+ const container = document.getElementById("posContainer");
+ const allActive = state.selectedPositions.size === 0;
+ container.innerHTML = POSITIONS.map(pos => {
+ const isActive = pos === "ALL" ? allActive : state.selectedPositions.has(pos);
+ return `
+ <button data-pos-toggle="${pos}" class="cat-pill text-[11px] font-bold px-2.5 py-1 rounded-full border ${
+ isActive
+ ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/60"
+ : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700 opacity-65 hover:opacity-100"
+ }">${pos === "ALL" ? "All" : pos}</button>
+ `;
+ }).join("");
+
+ container.querySelectorAll("[data-pos-toggle]").forEach(btn => {
+ btn.addEventListener("click", () => {
+ const pos = btn.dataset.posToggle;
+ if (pos === "ALL") {
+ state.selectedPositions.clear();
+ } else {
+ if (state.selectedPositions.has(pos)) state.selectedPositions.delete(pos);
+ else state.selectedPositions.add(pos);
+ }
+ renderPosControls();
+ renderTable();
+ });
+ });
+ }
+
+ function renderWeightsDrawer() {
+ const grid = document.getElementById("weightsGrid");
+ grid.innerHTML = CATEGORIES.map(cat => `
+ <div class="bg-slate-50 dark:bg-slate-800/60 rounded-lg p-2 border border-slate-200 dark:border-slate-700">
+ <div class="flex items-center justify-between text-[11px] font-bold mb-1">
+ <span>${cat.label}</span>
+ <span id="wval-${cat.key}" class="text-blue-600 dark:text-blue-400">${state.weights[cat.key].toFixed(1)}</span>
+ </div>
+ <input type="range" min="0" max="2" step="0.1" value="${state.weights[cat.key]}" data-weight="${cat.key}" class="w-full accent-blue-600 h-1.5 cursor-pointer" />
+ </div>
+ `).join("");
+
+ grid.querySelectorAll("[data-weight]").forEach(input => {
+ input.addEventListener("input", () => {
+ const k = input.dataset.weight;
+ state.weights[k] = parseFloat(input.value);
+ document.getElementById(`wval-${k}`).textContent = state.weights[k].toFixed(1);
+ renderTable();
+ });
+ });
+ }
+
+ function sync8CatButton() {
+ const btn = document.getElementById("toggle8CatBtn");
+ const is8 = state.punted.has("to") && state.punted.size === 1;
+ btn.textContent = is8 ? "8-Cat" : "9-Cat";
+ btn.className = is8
+ ? "text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 transition"
+ : "text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition";
+ }
+
+ function formatPct(v) {
+ return v.toFixed(3).replace(/^0/, "");
+ }
+
+ function sortIndicator(key) {
+ if (state.sortBy !== key) return "";
+ return state.sortDir === "asc" ? " ▲" : " ▼";
+ }
+
+ function renderTable() {
+ const isDark = document.documentElement.classList.contains("dark");
+ const { rows, avgFgPct, avgFtPct, activeCount } = computeRankings();
+
+ document.getElementById("shownCount").textContent = rows.length;
+ document.getElementById("activeCatCount").textContent = activeCount;
+ document.getElementById("avgFgLabel").textContent = formatPct(avgFgPct);
+ document.getElementById("avgFtLabel").textContent = formatPct(avgFtPct);
+
+ const showStats = state.colView === "both" || state.colView === "stats";
+ const showZ = state.colView === "both" || state.colView === "z";
+
+ // Build Header
+ const thead = document.getElementById("tableHead");
+ const thBase = "px-2 py-2 font-bold text-center cursor-pointer bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition border-b border-slate-200 dark:border-slate-700";
+
+ let headHtml = `<tr>
+ <th data-sort="rank" class="${thBase} sticky-col-1 bg-slate-100 dark:bg-slate-800">R#${sortIndicator("rank")}</th>
+ <th data-sort="value" class="${thBase} sticky-col-2 bg-slate-100 dark:bg-slate-800 text-blue-700 dark:text-blue-400">Val${sortIndicator("value")}</th>
+ <th data-sort="name" class="${thBase} sticky-col-3 bg-slate-100 dark:bg-slate-800 text-left pl-2.5">Player${sortIndicator("name")}</th>
+ <th data-sort="team" class="${thBase}">Tm${sortIndicator("team")}</th>
+ <th data-sort="pos" class="${thBase}">Pos${sortIndicator("pos")}</th>
+ <th data-sort="g" class="${thBase}">G${sortIndicator("g")}</th>
+ <th data-sort="mpg" class="${thBase}">MPG${sortIndicator("mpg")}</th>`;
+
+ if (showStats) {
+ CATEGORIES.forEach(cat => {
+ const dim = state.punted.has(cat.key) ? "text-slate-400 dark:text-slate-500 line-through" : "";
+ headHtml += `<th data-sort="${cat.key}" class="${thBase} ${dim}">${cat.label}${sortIndicator(cat.key)}</th>`;
+ });
+ headHtml += `<th data-sort="usg" class="${thBase}">USG%${sortIndicator("usg")}</th>`;
+ }
+
+ if (showZ) {
+ CATEGORIES.forEach(cat => {
+ const dim = state.punted.has(cat.key) ? "text-slate-400 dark:text-slate-500 line-through" : "";
+ headHtml += `<th data-sort="${cat.zKey}" class="${thBase} ${dim}">${cat.zLabel}${sortIndicator(cat.zKey)}</th>`;
+ });
+ headHtml += `<th data-sort="minus1" class="${thBase}" title="Value excluding single worst active category">-1 Val${sortIndicator("minus1")}</th>`;
+ }
+
+ headHtml += `</tr>`;
+ thead.innerHTML = headHtml;
+
+ thead.querySelectorAll("[data-sort]").forEach(th => {
+ th.addEventListener("click", () => {
+ const k = th.dataset.sort;
+ if (state.sortBy === k) {
+ state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+ } else {
+ state.sortBy = k;
+ state.sortDir = (k === "rank" || k === "name" || k === "team" || k === "pos") ? "asc" : "desc";
+ }
+ renderTable();
+ });
+ });
+
+ // Build Body
+ const tbody = document.getElementById("tableBody");
+ if (!rows.length) {
+ tbody.innerHTML = `<tr><td colspan="28" class="text-center py-8 text-slate-400">No players match your current filters.</td></tr>`;
+ return;
+ }
+
+ const decimals = state.mode === "totals" ? 0 : 1;
+
+ const showRoundBorders = state.sortBy === "value" || state.sortBy === "rank";
+ tbody.innerHTML = rows.map((p, idx) => {
+ const isNewRound = showRoundBorders && idx > 0 && p.round !== rows[idx - 1].round;
+ const roundClass = isNewRound ? "round-start" : "";
+ const valStyle = getHeatmapStyle(p.displayValue * 1.4, isDark, false);
+ const injBadge = p.inj
+ ? `<span class="ml-1.5 px-1 py-0.5 text-[9px] font-bold rounded bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300">${p.inj}</span>`
+ : "";
+
+ let rowHtml = `<tr class="${roundClass} hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+ <td class="sticky-col-1 bg-white dark:bg-slate-900 px-2 py-1.5 text-center font-semibold text-slate-500 dark:text-slate-400">
+ <div>${p.rank}</div>
+ <div class="text-[9px] font-normal opacity-70">R${p.round}</div>
+ </td>
+ <td class="sticky-col-2 px-2 py-1.5 text-center font-extrabold text-slate-900 dark:text-white border-r border-slate-100 dark:border-slate-800" style="${valStyle}">
+ ${p.displayValue >= 0 ? "+" : ""}${p.displayValue.toFixed(2)}
+ </td>
+ <td class="sticky-col-3 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-left font-semibold text-slate-900 dark:text-slate-100">
+ <div class="truncate max-w-[160px]" title="${p.name}">${p.name}${injBadge}</div>
+ </td>
+ <td class="px-2 py-1.5 text-center text-slate-600 dark:text-slate-400 font-medium">${p.team}</td>
+ <td class="px-2 py-1.5 text-center text-slate-500 dark:text-slate-400">${p.pos}</td>
+ <td class="px-2 py-1.5 text-center">${p.g}</td>
+ <td class="px-2 py-1.5 text-center">${p.mpg.toFixed(1)}</td>`;
+
+ if (showStats) {
+ CATEGORIES.forEach(cat => {
+ const dim = state.punted.has(cat.key) ? "opacity-40" : "";
+ let valStr = "";
+ if (cat.type === "pct") {
+ valStr = formatPct(p["s_" + cat.key]);
+ } else {
+ valStr = p["s_" + cat.key].toFixed(decimals);
+ }
+ rowHtml += `<td class="px-2 py-1.5 text-center ${dim}">${valStr}</td>`;
+ });
+ rowHtml += `<td class="px-2 py-1.5 text-center text-slate-500 dark:text-slate-400">${p.usg.toFixed(1)}</td>`;
+ }
+
+ if (showZ) {
+ CATEGORIES.forEach(cat => {
+ const isPunted = state.punted.has(cat.key);
+ const zVal = p.z[cat.zKey];
+ const style = getHeatmapStyle(zVal, isDark, isPunted);
+ rowHtml += `<td class="px-2 py-1.5 text-center font-medium border-l border-white/20 dark:border-slate-900/30" style="${style}">${zVal.toFixed(2)}</td>`;
+ });
+ const m1Style = getHeatmapStyle(p.minus1Value * 1.4, isDark, false);
+ rowHtml += `<td class="px-2 py-1.5 text-center font-bold border-l border-slate-200 dark:border-slate-700" style="${m1Style}">${p.minus1Value >= 0 ? "+" : ""}${p.minus1Value.toFixed(2)}</td>`;
+ }
+
+ rowHtml += `</tr>`;
+ return rowHtml;
+ }).join("");
+ }
+
+ /*************************************************************************
+ * 6. CSV & Excel (.xlsx / .xls) Import / Export / Template
+ *************************************************************************/
+ const CSV_HEADERS = ["Name", "Team", "Pos", "Inj", "G", "MPG", "PTS", "3PM", "REB", "AST", "STL", "BLK", "FG%", "FGA", "FT%", "FTA", "TO", "USG%"];
+
+ function downloadFile(filename, content) {
+ const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+ const url = URL.createObjectURL(blob);
+ const a = document.createElement("a");
+ a.href = url;
+ a.download = filename;
+ document.body.appendChild(a);
+ a.click();
+ document.body.removeChild(a);
+ URL.revokeObjectURL(url);
+ }
+
+ function exportCurrentCSV() {
+ const { rows } = computeRankings();
+ const headers = ["Rank", "Round", "Value", ...CSV_HEADERS, "pV", "3V", "rV", "aV", "sV", "bV", "fg%V", "ft%V", "toV", "Minus1Val"];
+ const lines = [headers.join(",")];
+ rows.forEach(p => {
+ lines.push([
+ p.rank,
+ p.round,
+ p.displayValue.toFixed(3),
+ `"${p.name}"`,
+ p.team,
+ p.pos,
+ p.inj || "",
+ p.g,
+ p.mpg.toFixed(1),
+ p.pts.toFixed(2),
+ p.tpm.toFixed(2),
+ p.reb.toFixed(2),
+ p.ast.toFixed(2),
+ p.stl.toFixed(2),
+ p.blk.toFixed(2),
+ p.fgPct.toFixed(3),
+ p.fga.toFixed(2),
+ p.ftPct.toFixed(3),
+ p.fta.toFixed(2),
+ p.to.toFixed(2),
+ p.usg.toFixed(1),
+ p.z.pV.toFixed(2),
+ p.z.t3V.toFixed(2),
+ p.z.rV.toFixed(2),
+ p.z.aV.toFixed(2),
+ p.z.sV.toFixed(2),
+ p.z.bV.toFixed(2),
+ p.z.fgV.toFixed(2),
+ p.z.ftV.toFixed(2),
+ p.z.toV.toFixed(2),
+ p.minus1Value.toFixed(3),
+ ].join(","));
+ });
+ downloadFile("hoopsrank_export.csv", lines.join("\n"));
+ showToast(`Exported ${rows.length} players to hoopsrank_export.csv`, "success");
+ }
+
+ function downloadTemplateCSV() {
+ const sample = [
+ CSV_HEADERS.join(","),
+ `"Sample Player",DEN,C,,70,34.5,24.0,1.5,10.5,5.0,1.2,1.1,0.520,17.0,0.810,5.5,2.4,27.5`
+ ].join("\n");
+ downloadFile("hoopsrank_template.csv", sample);
+ showToast("Downloaded hoopsrank_template.csv", "info");
+ }
+
+ function parseCsvLine(line) {
+ const result = [];
+ let cur = "";
+ let inQuotes = false;
+ for (let i = 0; i < line.length; i++) {
+ const ch = line[i];
+ if (ch === '"') {
+ inQuotes = !inQuotes;
+ } else if (ch === ',' && !inQuotes) {
+ result.push(cur.trim());
+ cur = "";
+ } else {
+ cur += ch;
+ }
+ }
+ result.push(cur.trim());
+ return result;
+ }
+
+ function processRowsIntoPlayers(rows, fileName) {
+ // Remove completely empty rows
+ const nonEmpty = rows.filter(r => Array.isArray(r) && r.some(cell => String(cell ?? "").trim() !== ""));
+ if (nonEmpty.length < 2) throw new Error("File must have a header row and at least one player.");
+
+ // Auto-detect header row (handles extra metadata/title rows on top of BBM exports)
+ let headerRowIdx = 0;
+ for (let r = 0; r < Math.min(5, nonEmpty.length); r++) {
+ const candidate = nonEmpty[r].map(h => String(h ?? "").toLowerCase().replace(/[^a-z0-9%]/g, ""));
+ if (candidate.includes("name") || candidate.includes("player")) {
+ headerRowIdx = r;
+ break;
+ }
+ }
+
+ const header = nonEmpty[headerRowIdx].map(h => String(h ?? "").toLowerCase().replace(/[^a-z0-9%]/g, ""));
+ const idx = (names) => header.findIndex(h => names.includes(h));
+
+ const iName = idx(["name", "player"]);
+ if (iName === -1) throw new Error("Missing required 'Name' (or 'Player') column.");
+
+ const getNum = (cols, names, fallback = 0) => {
+ const i = idx(names);
+ if (i === -1 || cols[i] === undefined || cols[i] === null || String(cols[i]).trim() === "") return fallback;
+ const n = parseFloat(String(cols[i]).replace(/[%,$]/g, "").trim());
+ return Number.isFinite(n) ? n : fallback;
+ };
+
+ const getStr = (cols, names, fallback = "") => {
+ const i = idx(names);
+ return (i !== -1 && cols[i] !== undefined && cols[i] !== null)
+ ? String(cols[i]).trim().replace(/^"|"$/g, "")
+ : fallback;
+ };
+
+ const imported = [];
+ for (let r = headerRowIdx + 1; r < nonEmpty.length; r++) {
+ const cols = nonEmpty[r];
+ const name = getStr(cols, ["name", "player"]);
+ if (!name || name.toLowerCase() === "name" || name.toLowerCase() === "player") continue;
+
+ let fgPct = getNum(cols, ["fg%", "fgpct"], 0.46);
+ let ftPct = getNum(cols, ["ft%", "ftpct"], 0.78);
+ if (fgPct > 1) fgPct /= 100;
+ if (ftPct > 1) ftPct /= 100;
+
+ imported.push({
+ name,
+ team: getStr(cols, ["team", "tm"], "FA"),
+ pos: getStr(cols, ["pos", "position"], "G"),
+ inj: getStr(cols, ["inj", "injury", "status"], ""),
+ g: getNum(cols, ["g", "gp", "games"], 60),
+ mpg: getNum(cols, ["mg", "mpg", "min", "mp"], 30),
+ pts: getNum(cols, ["pg", "pts", "p"], 0),
+ tpm: getNum(cols, ["3g", "3pm", "3p", "tpm", "3ptm"], 0),
+ reb: getNum(cols, ["rg", "reb", "trb", "r"], 0),
+ ast: getNum(cols, ["ag", "ast", "a"], 0),
+ stl: getNum(cols, ["sg", "stl", "s"], 0),
+ blk: getNum(cols, ["bg", "blk", "b"], 0),
+ fgPct,
+ fga: getNum(cols, ["fgag", "fga"], 12),
+ ftPct,
+ fta: getNum(cols, ["ftag", "fta"], 3.5),
+ to: getNum(cols, ["tog", "to", "tov"], 0),
+ usg: getNum(cols, ["usg%", "usg"], 20),
+ });
+ }
+
+ if (!imported.length) throw new Error("No valid player rows found in file.");
+ state.players = imported;
+ renderTable();
+ showToast(`Successfully imported ${imported.length} players from ${fileName}`, "success");
+ }
+
+ function handleFileUpload(e) {
+ const file = e.target.files?.[0];
+ if (!file) return;
+ const lowerName = file.name.toLowerCase();
+ const isExcel = lowerName.endsWith(".xlsx") || lowerName.endsWith(".xls");
+ const reader = new FileReader();
+
+ reader.onload = (evt) => {
+ try {
+ if (isExcel) {
+ if (typeof XLSX === "undefined") {
+ throw new Error("Excel parser (SheetJS) failed to load. Check your internet connection or use CSV.");
+ }
+ const data = new Uint8Array(evt.target.result);
+ const workbook = XLSX.read(data, { type: "array" });
+ const firstSheetName = workbook.SheetNames[0];
+ if (!firstSheetName) throw new Error("No sheets found in Excel workbook.");
+ const worksheet = workbook.Sheets[firstSheetName];
+ const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+ processRowsIntoPlayers(rows, file.name);
+ } else {
+ const text = String(evt.target.result).trim();
+ const lines = text.split(/\r?\n/).filter(l => l.trim());
+ const rows = lines.map(parseCsvLine);
+ processRowsIntoPlayers(rows, file.name);
+ }
+ } catch (err) {
+ showToast(`Import Error: ${err.message}`, "error");
+ } finally {
+ e.target.value = "";
+ }
+ };
+
+ if (isExcel) {
+ reader.readAsArrayBuffer(file);
+ } else {
+ reader.readAsText(file);
+ }
+ }
+
+ /*************************************************************************
+ * 7. Event Listeners & Initialization
+ *************************************************************************/
+ function initEvents() {
+ // Search, Pos, Min G, League Size, Baseline
+ document.getElementById("searchInput").addEventListener("input", e => {
+ state.search = e.target.value;
+ renderTable();
+ });
+ document.getElementById("minGamesInput").addEventListener("input", e => {
+ state.minGames = Math.max(0, parseInt(e.target.value, 10) || 0);
+ renderTable();
+ });
+ document.getElementById("leagueSizeSelect").addEventListener("change", e => {
+ state.leagueSize = parseInt(e.target.value, 10) || 8;
+ renderTable();
+ });
+ document.getElementById("baselineSelect").addEventListener("change", e => {
+ state.baseline = e.target.value;
+ renderTable();
+ });
+
+ // Mode Buttons
+ document.querySelectorAll(".mode-btn").forEach(btn => {
+ btn.addEventListener("click", () => {
+ state.mode = btn.dataset.mode;
+ document.querySelectorAll(".mode-btn").forEach(b => {
+ b.className = "mode-btn px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white";
+ });
+ btn.className = "mode-btn px-2.5 py-1 rounded-md bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white";
+ renderTable();
+ });
+ });
+
+ // Column View Buttons
+ document.querySelectorAll(".colview-btn").forEach(btn => {
+ btn.addEventListener("click", () => {
+ state.colView = btn.dataset.colview;
+ document.querySelectorAll(".colview-btn").forEach(b => {
+ b.className = "colview-btn px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white";
+ });
+ btn.className = "colview-btn px-2.5 py-1 rounded-md bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white";
+ renderTable();
+ });
+ });
+
+ // 8-Cat Quick Toggle
+ document.getElementById("toggle8CatBtn").addEventListener("click", () => {
+ if (state.punted.has("to") && state.punted.size === 1) {
+ state.punted.delete("to");
+ } else {
+ state.punted.clear();
+ state.punted.add("to");
+ }
+ sync8CatButton();
+ renderPuntControls();
+ renderTable();
+ });
+
+ // Minus-1 Toggle
+ document.getElementById("minus1Btn").addEventListener("click", (e) => {
+ state.minus1 = !state.minus1;
+ e.currentTarget.textContent = `Minus-1: ${state.minus1 ? "On" : "Off"}`;
+ e.currentTarget.className = state.minus1
+ ? "text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 transition"
+ : "text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition";
+ renderTable();
+ });
+
+ // Weights Drawer Toggle
+ document.getElementById("toggleWeightsBtn").addEventListener("click", () => {
+ const drawer = document.getElementById("weightsDrawer");
+ const chev = document.getElementById("weightsChevron");
+ drawer.classList.toggle("hidden");
+ chev.classList.toggle("rotate-180");
+ });
+
+ document.getElementById("resetWeightsBtn").addEventListener("click", () => {
+ CATEGORIES.forEach(c => state.weights[c.key] = 1.0);
+ renderWeightsDrawer();
+ renderTable();
+ });
+
+ // File Upload / Export / Template
+ document.getElementById("csvUpload").addEventListener("change", handleFileUpload);
+ document.getElementById("exportCsvBtn").addEventListener("click", exportCurrentCSV);
+ document.getElementById("templateCsvBtn").addEventListener("click", downloadTemplateCSV);
+
+ // Reset All
+ document.getElementById("resetBtn").addEventListener("click", () => {
+ state.players = structuredClone(DEFAULT_PLAYERS);
+ state.mode = "perGame";
+ state.colView = "both";
+ state.leagueSize = 8;
+ state.baseline = "all";
+ state.search = "";
+ state.selectedPositions.clear();
+ state.minGames = 0;
+ state.minus1 = false;
+ state.punted.clear();
+ CATEGORIES.forEach(c => state.weights[c.key] = 1.0);
+ state.sortBy = "value";
+ state.sortDir = "desc";
+
+ document.getElementById("searchInput").value = "";
+
+ document.getElementById("minGamesInput").value = "0";
+ document.getElementById("leagueSizeSelect").value = "8";
+ document.getElementById("baselineSelect").value = "all";
+ document.getElementById("minus1Btn").textContent = "Minus-1: Off";
+ document.getElementById("minus1Btn").className = "text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition";
+ sync8CatButton();
+ renderPuntControls();
+ renderPosControls();
+ renderWeightsDrawer();
+ renderTable();
+ showToast("Reset to default 2026–27 sample dataset & settings.", "info");
+ });
+
+ // Dark / Light Mode Toggle
+ document.getElementById("themeToggleBtn").addEventListener("click", () => {
+ document.documentElement.classList.toggle("dark");
+ renderTable();
+ });
+ }
+
+
+ /*************************************************************************
+ * 8. Cloud Auto-Import (GitHub Raw CSV OR Google Drive Apps Script)
+ *************************************************************************/
+ const DRIVE_URL_STORAGE_KEY = "hoopsrank_drive_script_url";
+ const LAST_SYNC_STORAGE_KEY = "hoopsrank_last_sync_info";
+ const DEFAULT_DRIVE_SCRIPT_URL = "";
+
+ function getDriveScriptUrl() {
+ return (localStorage.getItem(DRIVE_URL_STORAGE_KEY) || DEFAULT_DRIVE_SCRIPT_URL).trim();
+ }
+
+ function base64ToUint8Array(base64) {
+ const binaryStr = atob(base64);
+ const bytes = new Uint8Array(binaryStr.length);
+ for (let i = 0; i < binaryStr.length; i++) {
+ bytes[i] = binaryStr.charCodeAt(i);
+ }
+ return bytes;
+ }
+
+ function isCsvUrl(url) {
+ return /\.csv(\?.*)?$/i.test(url) || url.includes("raw.githubusercontent.com");
+ }
+
+ async function fetchFromDrive(isManual = false) {
+ const url = getDriveScriptUrl();
+ if (!url) {
+ if (isManual) showToast("No data URL configured yet.", "error");
+ return;
+ }
+ if (isManual) showToast("Syncing latest NBA player stats...", "info");
+ try {
+ const res = await fetch(url, { cache: "no-store" });
+ if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+ const contentType = (res.headers.get("content-type") || "").toLowerCase();
+ if (isCsvUrl(url) || contentType.includes("text/csv") || contentType.includes("text/plain")) {
+ const text = (await res.text()).trim();
+ const lines = text.split(/\r?\n/).filter(l => l.trim());
+ const rows = lines.map(parseCsvLine);
+ const label = url.includes("githubusercontent.com") ? "nba_api (GitHub)" : "Cloud CSV";
+ processRowsIntoPlayers(rows, label);
+ localStorage.setItem(LAST_SYNC_STORAGE_KEY, `Last synced: ${new Date().toLocaleString()} (${label})`);
+ } else {
+ const payload = await res.json();
+ if (payload.error) throw new Error(payload.error);
+ if (!payload.data) throw new Error("Response missing base64 file data.");
+ if (typeof XLSX === "undefined") {
+ throw new Error("SheetJS library not loaded.");
+ }
+ const bytes = base64ToUint8Array(payload.data);
+ const workbook = XLSX.read(bytes, { type: "array" });
+ const firstSheetName = workbook.SheetNames[0];
+ if (!firstSheetName) throw new Error("No sheets found in Excel workbook.");
+ const worksheet = workbook.Sheets[firstSheetName];
+ const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+ const label = payload.name ? `${payload.name} (Google Drive)` : "Google Drive";
+ processRowsIntoPlayers(rows, label);
+ localStorage.setItem(LAST_SYNC_STORAGE_KEY, `Last synced: ${new Date().toLocaleString()} (${label})`);
+ }
+ } catch (err) {
+ showToast(`Auto-sync failed (${err.message}). Using default/loaded data.`, "error");
+ }
+ }
+
+ function initDriveModal() {
+ const modal = document.getElementById("driveModal");
+ const input = document.getElementById("driveScriptUrlInput");
+ const lastSyncLabel = document.getElementById("lastSyncLabel");
+ const openBtn = document.getElementById("driveSyncBtn");
+ const closeBtn = document.getElementById("closeDriveModalBtn");
+ const cancelBtn = document.getElementById("cancelDriveModalBtn");
+ const clearBtn = document.getElementById("clearDriveUrlBtn");
+ const saveBtn = document.getElementById("saveAndSyncDriveBtn");
+
+ const closeModal = () => modal.classList.add("hidden");
+
+ openBtn.addEventListener("click", () => {
+ input.value = getDriveScriptUrl();
+ lastSyncLabel.textContent = localStorage.getItem(LAST_SYNC_STORAGE_KEY) || "Not synced yet.";
+ modal.classList.remove("hidden");
+ input.focus();
+ });
+ closeBtn.addEventListener("click", closeModal);
+ cancelBtn.addEventListener("click", closeModal);
+ modal.addEventListener("click", (e) => {
+ if (e.target === modal) closeModal();
+ });
+
+ clearBtn.addEventListener("click", () => {
+ localStorage.removeItem(DRIVE_URL_STORAGE_KEY);
+ localStorage.removeItem(LAST_SYNC_STORAGE_KEY);
+ input.value = "";
+ closeModal();
+ showToast("Auto-sync disabled.", "info");
+ });
+
+ saveBtn.addEventListener("click", async () => {
+ const val = input.value.trim();
+ if (!val) {
+ showToast("Please enter a valid Raw CSV or Apps Script URL.", "error");
+ return;
+ }
+ localStorage.setItem(DRIVE_URL_STORAGE_KEY, val);
+ closeModal();
+ await fetchFromDrive(true);
+ });
+ }
+
+ // Boot
+ renderPuntControls();
+ renderPosControls();
+ renderWeightsDrawer();
+ initEvents();
+ initDriveModal();
+ renderTable();
+ fetchFromDrive(false);
+ </script>
+</body>
+</html>
